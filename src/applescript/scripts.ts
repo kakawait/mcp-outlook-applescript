@@ -1771,8 +1771,11 @@ tell application "Microsoft Outlook"
     set marker to "REPLYALLMARKER-" & (do shell script "uuidgen")
     set plain text content of replyMsg to "${escapedBody}" & return & return & originalQuote & return & marker
 
-    -- Save the reply as a draft in the default account's Drafts folder.
-    set draftsFolder to mail folder "Drafts" of default account
+    -- Save the reply as a draft in the Drafts folder.
+    -- Uses the "drafts" distinguished folder term (like "deleted items"/"junk mail")
+    -- because the folder's display name is locale-dependent (e.g. "Brouillons" in French)
+    -- and "mail folder \"Drafts\" of default account" fails to resolve in that case.
+    set draftsFolder to drafts
     move replyMsg to draftsFolder
 
     -- The moved message may get a new id/folder reference. Locate it by marker.
@@ -1843,7 +1846,7 @@ export function sendEmail(params: SendEmailParams): string {
             `    end try`).join('\n')
         : '';
     const accountStatement = accountId != null
-        ? `    set sending account of newMessage to account id ${accountId}`
+        ? `    set account of newMessage to exchange account id ${accountId}`
         : '';
     return `
 tell application "Microsoft Outlook"
@@ -1912,7 +1915,7 @@ export function createDraft(params: CreateDraftParams): string {
             `    end try`).join('\n')
         : '';
     const accountStatement = accountId != null
-        ? `    set sending account of newMessage to account id ${accountId}`
+        ? `    set account of newMessage to exchange account id ${accountId}`
         : '';
     return `
 tell application "Microsoft Outlook"
@@ -1941,8 +1944,11 @@ ${inlineImageStatements}
       set plain text content of newMessage to (plain text content of newMessage) & return & return & marker
     end if
 
-    -- Save as draft in the default account's Drafts folder.
-    set draftsFolder to mail folder "Drafts" of default account
+    -- Save as draft in the Drafts folder.
+    -- Uses the "drafts" distinguished folder term (like "deleted items"/"junk mail")
+    -- because the folder's display name is locale-dependent (e.g. "Brouillons" in French)
+    -- and "mail folder \"Drafts\" of default account" fails to resolve in that case.
+    set draftsFolder to drafts
     move newMessage to draftsFolder
 
     -- Locate the moved message by the marker.
