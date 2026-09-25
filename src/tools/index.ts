@@ -14,7 +14,7 @@ export {
     SendEmailInput,
     CreateDraftInput,
     ReplyEmailInput,
-    ReplyAllEmailInput,
+    ReplyAllEmailAsDraftInput,
     type ListFoldersParams,
     type ListFoldersWithAccountParams,
     type ListEmailsParams,
@@ -26,7 +26,7 @@ export {
     type SendEmailParams,
     type CreateDraftParams,
     type ReplyEmailParams,
-    type ReplyAllEmailParams,
+    type ReplyAllEmailAsDraftParams,
     type IContentReader,
     nullContentReader,
 } from './mail.js';

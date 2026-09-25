@@ -1625,7 +1625,7 @@ end tell
  * quoted original message, the draft is moved to the Drafts folder, and the
  * resulting draft message id is returned.
  */
-export function replyAllEmail(params) {
+export function replyAllEmailAsDraft(params) {
     const escapedBody = escapeForAppleScript(params.body);
     return `
 tell application "Microsoft Outlook"

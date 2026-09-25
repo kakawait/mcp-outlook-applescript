@@ -130,7 +130,7 @@ export const ReplyEmailInput = z.strictObject({
     body_type: z.enum(['plain', 'html']).default('plain').describe('Body content type: "plain" for text or "html" for rich formatting. Defaults to "plain" if omitted.'),
 });
 
-export const ReplyAllEmailInput = z.strictObject({
+export const ReplyAllEmailAsDraftInput = z.strictObject({
     email_id: z.number().int().positive().describe('The numeric ID of the email to reply-all to (e.g., from list_emails or search_emails)'),
     body: z.string().min(1).describe('Reply body content — will be prepended to the quoted original message as plain text'),
     body_type: z.enum(['plain', 'html']).default('plain').describe('Body content type: "plain" for text. HTML bodies will be converted to plain text for this draft. Defaults to "plain" if omitted.'),
@@ -159,7 +159,7 @@ export type CreateDraftParams = z.infer<typeof CreateDraftInput>;
 /** Validated parameters for replying to an email. */
 export type ReplyEmailParams = z.infer<typeof ReplyEmailInput>;
 /** Validated parameters for creating a reply-all draft. */
-export type ReplyAllEmailParams = z.infer<typeof ReplyAllEmailInput>;
+export type ReplyAllEmailAsDraftParams = z.infer<typeof ReplyAllEmailAsDraftInput>;
 
 /** Reads the HTML body content of an email from its data file. */
 export interface IContentReader {

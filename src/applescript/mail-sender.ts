@@ -20,7 +20,7 @@ export interface InlineImage {
 /** Re-export reply parameters used by this sender. */
 export type ReplyEmailParams = scripts.ReplyEmailParams;
 /** Re-export reply-all parameters used by this sender. */
-export type ReplyAllEmailParams = scripts.ReplyAllEmailParams;
+export type ReplyAllEmailAsDraftParams = scripts.ReplyAllEmailAsDraftParams;
 
 /** Input parameters for composing and sending an email. */
 export interface MailSenderParams {
@@ -49,7 +49,7 @@ export interface IMailSender {
     /** Composes and sends a reply to an existing email. */
     replyEmail(params: scripts.ReplyEmailParams): SentEmail;
     /** Creates a reply-all draft for an existing email. */
-    replyAllEmail(params: scripts.ReplyAllEmailParams): SentEmail;
+    replyAllEmailAsDraft(params: scripts.ReplyAllEmailAsDraftParams): SentEmail;
     /** Creates a new outgoing message draft and saves it without sending. */
     createDraft(params: MailSenderParams): { draftId: string };
 }
@@ -140,8 +140,8 @@ export class AppleScriptMailSender implements IMailSender {
      * @returns The saved draft message ID.
      * @throws MailSendError if Outlook reports a failure or the draft cannot be saved.
      */
-    replyAllEmail(params: scripts.ReplyAllEmailParams): SentEmail {
-        const script = scripts.replyAllEmail(params);
+    replyAllEmailAsDraft(params: scripts.ReplyAllEmailAsDraftParams): SentEmail {
+        const script = scripts.replyAllEmailAsDraft(params);
         const output = executeAppleScriptOrThrow(script);
         const result = parseSendEmailResult(output);
         if (result == null) {

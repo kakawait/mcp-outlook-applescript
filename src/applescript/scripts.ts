@@ -102,7 +102,7 @@ export interface ReplyEmailParams {
 }
 
 /** Input parameters for creating a reply-all draft. */
-export interface ReplyAllEmailParams {
+export interface ReplyAllEmailAsDraftParams {
     readonly messageId: number;
     readonly body: string;
     readonly bodyType: 'plain' | 'html';
@@ -1727,7 +1727,7 @@ end tell
  * quoted original message, the draft is moved to the Drafts folder, and the
  * resulting draft message id is returned.
  */
-export function replyAllEmail(params: ReplyAllEmailParams): string {
+export function replyAllEmailAsDraft(params: ReplyAllEmailAsDraftParams): string {
     const escapedBody = escapeForAppleScript(params.body);
     return `
 tell application "Microsoft Outlook"

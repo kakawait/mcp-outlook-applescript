@@ -87,8 +87,8 @@ export class AppleScriptMailSender {
      * @returns The saved draft message ID.
      * @throws MailSendError if Outlook reports a failure or the draft cannot be saved.
      */
-    replyAllEmail(params) {
-        const script = scripts.replyAllEmail(params);
+    replyAllEmailAsDraft(params) {
+        const script = scripts.replyAllEmailAsDraft(params);
         const output = executeAppleScriptOrThrow(script);
         const result = parseSendEmailResult(output);
         if (result == null) {

@@ -55,7 +55,7 @@ import {
     SendEmailInput,
     CreateDraftInput,
     ReplyEmailInput,
-    ReplyAllEmailInput,
+    ReplyAllEmailAsDraftInput,
     PrepareDeleteEmailInput,
     ConfirmDeleteEmailInput,
     PrepareMoveEmailInput,
@@ -492,12 +492,12 @@ export function createServer(): McpServer {
     );
 
     server.tool('reply_all_email_as_draft', 'Create a reply-all draft from an existing email in Outlook. Uses the original To/CC recipients so the draft is a true reply-all, and saves it to the Drafts folder without sending. The reply body is prepended to the quoted original message. HTML bodies are converted to plain text. Returns the draft message_id.',
-        ReplyAllEmailInput.shape,
+        ReplyAllEmailAsDraftInput.shape,
         handle((args) => {
             if (mailSender == null) return errorResult('Email sending is not available');
-            const params = ReplyAllEmailInput.parse(args);
+            const params = ReplyAllEmailAsDraftInput.parse(args);
             const replyBody = params.body_type === 'html' ? extractPlainText(params.body) : params.body;
-            const saved = mailSender.replyAllEmail({
+            const saved = mailSender.replyAllEmailAsDraft({
                 messageId: params.email_id,
                 body: replyBody,
                 bodyType: 'plain',
