@@ -87,7 +87,7 @@ export const SendEmailInput = z.strictObject({
     inline_images: z.array(z.strictObject({
         path: z.string().min(1).describe('Absolute file path to the image (e.g., "/Users/me/logo.png")'),
         content_id: z.string().min(1).describe('Content ID for referencing in HTML body via cid: (e.g., "logo1")'),
-    })).optional().describe('Inline images for HTML body. If omitted, no inline images are included.'),
+    })).optional().describe('Inline images for an HTML body (body_type "html" required), referenced as <img src="cid:<content_id>">. If omitted, no inline images are included.'),
     account_id: z.number().int().positive().optional().describe('Account ID to send from (e.g., from list_accounts). If omitted, uses the default account.'),
 });
 export const CreateDraftInput = z.strictObject({
@@ -105,7 +105,7 @@ export const CreateDraftInput = z.strictObject({
     inline_images: z.array(z.strictObject({
         path: z.string().min(1).describe('Absolute file path to the image (e.g., "/Users/me/logo.png")'),
         content_id: z.string().min(1).describe('Content ID for referencing in HTML body via cid: (e.g., "logo1")'),
-    })).optional().describe('Inline images for HTML body. If omitted, no inline images are included.'),
+    })).optional().describe('Inline images for an HTML body (body_type "html" required), referenced as <img src="cid:<content_id>">. If omitted, no inline images are included.'),
     account_id: z.number().int().positive().optional().describe('Account ID to use (e.g., from list_accounts). If omitted, uses the default account.'),
 });
 export const ReplyEmailInput = z.strictObject({
@@ -115,8 +115,16 @@ export const ReplyEmailInput = z.strictObject({
 });
 export const ReplyAllEmailAsDraftInput = z.strictObject({
     email_id: z.number().int().positive().describe('The numeric ID of the email to reply-all to (e.g., from list_emails or search_emails)'),
-    body: z.string().min(1).describe('Reply body content — will be prepended to the quoted original message as plain text'),
-    body_type: z.enum(['plain', 'html']).default('plain').describe('Body content type: "plain" for text. HTML bodies will be converted to plain text for this draft. Defaults to "plain" if omitted.'),
+    body: z.string().min(1).describe('Reply body content — will be prepended to the quoted original message. Plain text or HTML depending on body_type'),
+    body_type: z.enum(['plain', 'html']).default('plain').describe('Body content type: "plain" for text or "html" for rich formatting. Defaults to "plain" if omitted.'),
+    attachments: z.array(z.strictObject({
+        path: z.string().min(1).describe('Absolute file path to attachment (e.g., "/Users/me/report.pdf")'),
+        name: z.string().optional().describe('Display name for attachment. If omitted, uses the filename.'),
+    })).optional().describe('File attachments to include on the reply-all draft. If omitted, no files are attached.'),
+    inline_images: z.array(z.strictObject({
+        path: z.string().min(1).describe('Absolute file path to the image (e.g., "/Users/me/logo.png")'),
+        content_id: z.string().min(1).describe('Content ID for referencing in the HTML body via cid: (e.g., "logo1"). Use <img src="cid:logo1"> in body to embed it inline.'),
+    })).optional().describe('Inline images to embed directly in an HTML body (body_type "html" required) via cid: references. If omitted, no inline images are included.'),
 });
 // ---------------------------------------------------------------------------
 // Row-to-domain transformers

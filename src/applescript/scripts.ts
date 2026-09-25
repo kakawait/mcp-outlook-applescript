@@ -87,10 +87,6 @@ export interface SendEmailParams {
         path: string;
         name?: string;
     }[];
-    readonly inlineImages?: readonly {
-        path: string;
-        contentId: string;
-    }[];
     readonly accountId?: number;
 }
 
@@ -106,6 +102,10 @@ export interface ReplyAllEmailAsDraftParams {
     readonly messageId: number;
     readonly body: string;
     readonly bodyType: 'plain' | 'html';
+    readonly attachments?: readonly {
+        path: string;
+        name?: string;
+    }[];
 }
 
 /** Input parameters for creating a new message draft (same shape as send). */
@@ -1728,11 +1728,16 @@ end tell
  * resulting draft message id is returned.
  */
 export function replyAllEmailAsDraft(params: ReplyAllEmailAsDraftParams): string {
-    const escapedBody = escapeForAppleScript(params.body);
+    const { messageId, body, bodyType, attachments } = params;
+    const escapedBody = escapeForAppleScript(body);
+    const isHtml = bodyType === 'html' ? 'true' : 'false';
+    const attachmentStatements = attachments != null && attachments.length > 0
+        ? attachments.map(att => `    make new attachment at replyMsg with properties {file:(POSIX file "${escapeForAppleScript(att.path)}")}`).join('\n')
+        : '';
     return `
 tell application "Microsoft Outlook"
   try
-    set sourceMsg to message id ${params.messageId}
+    set sourceMsg to message id ${messageId}
 
     -- Create a true reply in the conversation thread (To is the original sender).
     set replyMsg to reply to sourceMsg without opening window
@@ -1766,10 +1771,23 @@ tell application "Microsoft Outlook"
       end try
     end repeat
 
-    -- Capture the quoted original and prepend the user's body.
-    set originalQuote to plain text content of replyMsg
-    set marker to "REPLYALLMARKER-" & (do shell script "uuidgen")
-    set plain text content of replyMsg to "${escapedBody}" & return & return & originalQuote & return & marker
+${attachmentStatements}
+
+    -- Capture the existing quoted content (rich or plain) before touching it,
+    -- then stash a locator marker in the plain text content only. For HTML
+    -- replies the rich "content" is left untouched here and rebuilt with the
+    -- user's body once the draft has been located after the move.
+    if ${isHtml} then
+      set originalContent to content of replyMsg
+      set marker to "REPLYALLMARKER-" & (do shell script "uuidgen")
+      try
+        set plain text content of replyMsg to "${escapedBody}" & return & return & marker
+      end try
+    else
+      set originalContent to plain text content of replyMsg
+      set marker to "REPLYALLMARKER-" & (do shell script "uuidgen")
+      set plain text content of replyMsg to "${escapedBody}" & return & return & originalContent & return & marker
+    end if
 
     -- Save the reply as a draft in the Drafts folder.
     -- Uses the "drafts" distinguished folder term (like "deleted items"/"junk mail")
@@ -1801,8 +1819,15 @@ tell application "Microsoft Outlook"
       error "Could not locate saved reply-all draft"
     end if
 
-    -- Remove the marker and leave the clean draft body.
-    set plain text content of foundMsg to "${escapedBody}" & return & return & originalQuote
+    -- Remove the marker and leave the clean draft body. For HTML, "content" is
+    -- rebuilt now (prepending the body to the untouched original rich quote);
+    -- Outlook resyncs "plain text content" from it automatically. For plain
+    -- text, the marker is simply dropped from the previously-set body.
+    if ${isHtml} then
+      set content of foundMsg to "${escapedBody}" & "<br><br>" & originalContent
+    else
+      set plain text content of foundMsg to "${escapedBody}" & return & return & originalContent
+    end if
 
     set msgId to id of foundMsg
     set output to "{{RECORD}}success{{=}}true{{FIELD}}messageId{{=}}" & msgId & "{{FIELD}}draftId{{=}}" & msgId
@@ -1820,7 +1845,7 @@ end tell
  * Sends an email with optional CC, BCC, attachments, and account selection.
  */
 export function sendEmail(params: SendEmailParams): string {
-    const { to, subject, body, bodyType, cc, bcc, replyTo, attachments, inlineImages, accountId } = params;
+    const { to, subject, body, bodyType, cc, bcc, replyTo, attachments, accountId } = params;
     const escapedSubject = escapeForAppleScript(subject);
     const escapedBody = escapeForAppleScript(body);
     const toRecipients = to.map(email => `    make new to recipient at newMessage with properties {email address:{address:"${escapeForAppleScript(email)}"}}`).join('\n');
@@ -1839,12 +1864,6 @@ export function sendEmail(params: SendEmailParams): string {
     const attachmentStatements = attachments != null && attachments.length > 0
         ? attachments.map(att => `    make new attachment at newMessage with properties {file:(POSIX file "${escapeForAppleScript(att.path)}")}`).join('\n')
         : '';
-    const inlineImageStatements = inlineImages != null && inlineImages.length > 0
-        ? inlineImages.map((img, i) => `    set inlineAttach${i} to make new attachment at newMessage with properties {file:(POSIX file "${escapeForAppleScript(img.path)}")}\n` +
-            `    try\n` +
-            `      set content id of inlineAttach${i} to "${escapeForAppleScript(img.contentId)}"\n` +
-            `    end try`).join('\n')
-        : '';
     const accountStatement = accountId != null
         ? `    set account of newMessage to exchange account id ${accountId}`
         : '';
@@ -1859,7 +1878,6 @@ ${bccRecipients}
 ${replyToStatement}
 ${accountStatement}
 ${attachmentStatements}
-${inlineImageStatements}
 
     -- Capture ID before send (reference becomes stale after send)
     set msgId to "" & (id of newMessage)
@@ -1888,7 +1906,7 @@ end tell
  * then the marker is removed and the clean body is restored.
  */
 export function createDraft(params: CreateDraftParams): string {
-    const { to, subject, body, bodyType, cc, bcc, replyTo, attachments, inlineImages, accountId } = params;
+    const { to, subject, body, bodyType, cc, bcc, replyTo, attachments, accountId } = params;
     const escapedSubject = escapeForAppleScript(subject);
     const escapedBody = escapeForAppleScript(body);
     const toRecipients = to.map(email => `    make new to recipient at newMessage with properties {email address:{address:"${escapeForAppleScript(email)}"}}`).join('\n');
@@ -1908,12 +1926,6 @@ export function createDraft(params: CreateDraftParams): string {
     const attachmentStatements = attachments != null && attachments.length > 0
         ? attachments.map(att => `    make new attachment at newMessage with properties {file:(POSIX file "${escapeForAppleScript(att.path)}")}`).join('\n')
         : '';
-    const inlineImageStatements = inlineImages != null && inlineImages.length > 0
-        ? inlineImages.map((img, i) => `    set inlineAttach${i} to make new attachment at newMessage with properties {file:(POSIX file "${escapeForAppleScript(img.path)}")}\n` +
-            `    try\n` +
-            `      set content id of inlineAttach${i} to "${escapeForAppleScript(img.contentId)}"\n` +
-            `    end try`).join('\n')
-        : '';
     const accountStatement = accountId != null
         ? `    set account of newMessage to exchange account id ${accountId}`
         : '';
@@ -1928,7 +1940,6 @@ ${bccRecipients}
 ${replyToStatement}
 ${accountStatement}
 ${attachmentStatements}
-${inlineImageStatements}
 
     set uuid to do shell script "uuidgen"
     set marker to "DRAFTMARKER-" & uuid
@@ -1989,5 +2000,61 @@ ${inlineImageStatements}
     return output
   end try
 end tell
+`;
+}
+
+/**
+ * Writes the raw MIME source of a message to a UTF-8 file.
+ *
+ * The source is streamed to disk rather than returned on stdout because reply
+ * drafts carrying a long quoted thread can reach several megabytes.
+ */
+export function exportMessageSource(messageId: number, outputPath: string): string {
+    const escapedPath = escapeForAppleScript(outputPath);
+    return `
+try
+  tell application "Microsoft Outlook"
+    set src to source of message id ${messageId}
+  end tell
+  set fileRef to open for access (POSIX file "${escapedPath}") with write permission
+  set eof of fileRef to 0
+  write src to fileRef as «class utf8»
+  close access fileRef
+  return "{{RECORD}}success{{=}}true{{FIELD}}messageId{{=}}${messageId}"
+on error errMsg
+  try
+    close access (POSIX file "${escapedPath}")
+  end try
+  return "{{RECORD}}success{{=}}false{{FIELD}}error{{=}}" & errMsg
+end try
+`;
+}
+
+/**
+ * Replaces a draft with a new outgoing message built from a raw MIME file,
+ * optionally sending it.
+ *
+ * `source` is only honoured when passed at creation time: setting it on an
+ * existing outgoing message fails with "AppleEvent handler failed". The new
+ * message lands in the Drafts folder; the previous draft is deleted.
+ */
+export function recreateMessageFromSource(previousMessageId: number, sourcePath: string, send: boolean): string {
+    const sendStatements = send
+        ? `    send newMessage
+    set sentISO to (current date) as «class isot» as string`
+        : `    set sentISO to ""`;
+    return `
+try
+  set src to read (POSIX file "${escapeForAppleScript(sourcePath)}") as «class utf8»
+  tell application "Microsoft Outlook"
+    set newMessage to make new outgoing message with properties {source:src}
+    set msgId to "" & (id of newMessage)
+    delete (message id ${previousMessageId})
+${sendStatements}
+  end tell
+  return "{{RECORD}}success{{=}}true{{FIELD}}messageId{{=}}" & msgId & "{{FIELD}}sentAt{{=}}" & sentISO
+on error errMsg
+  return "{{RECORD}}success{{=}}false{{FIELD}}error{{=}}" & errMsg
+end try
 `;
 }

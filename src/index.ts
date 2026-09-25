@@ -86,8 +86,6 @@ import {
     wrapError,
     OutlookNotRunningError,
 } from './utils/errors.js';
-import { extractPlainText } from './parsers/html-stripper.js';
-
 // =============================================================================
 // Helper: JSON text result
 // =============================================================================
@@ -491,16 +489,17 @@ export function createServer(): McpServer {
         }),
     );
 
-    server.tool('reply_all_email_as_draft', 'Create a reply-all draft from an existing email in Outlook. Uses the original To/CC recipients so the draft is a true reply-all, and saves it to the Drafts folder without sending. The reply body is prepended to the quoted original message. HTML bodies are converted to plain text. Returns the draft message_id.',
+    server.tool('reply_all_email_as_draft', 'Create a reply-all draft from an existing email in Outlook. Uses the original To/CC recipients so the draft is a true reply-all, and saves it to the Drafts folder without sending. The reply body is prepended to the quoted original message, and supports plain text or HTML (rich formatting is preserved on top of the original quoted thread). Optional file attachments and inline images (embedded via cid: references in an HTML body) can be included. Returns the draft message_id.',
         ReplyAllEmailAsDraftInput.shape,
         handle((args) => {
             if (mailSender == null) return errorResult('Email sending is not available');
             const params = ReplyAllEmailAsDraftInput.parse(args);
-            const replyBody = params.body_type === 'html' ? extractPlainText(params.body) : params.body;
             const saved = mailSender.replyAllEmailAsDraft({
                 messageId: params.email_id,
-                body: replyBody,
-                bodyType: 'plain',
+                body: params.body,
+                bodyType: params.body_type,
+                ...(params.attachments != null ? { attachments: params.attachments } : {}),
+                ...(params.inline_images != null ? { inlineImages: params.inline_images.map(img => ({ path: img.path, contentId: img.content_id })) } : {}),
             });
             return jsonResult({
                 draft_id: saved.messageId,
