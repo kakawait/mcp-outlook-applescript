@@ -297,7 +297,7 @@ export function createServer() {
             status: 'sent',
         });
     }));
-    server.tool('reply_all_email', 'Create a reply-all draft from an existing email in Outlook. Uses the original To/CC recipients so the draft is a true reply-all, and saves it to the Drafts folder without sending. The reply body is prepended to the quoted original message. HTML bodies are converted to plain text. Returns the draft message_id.', ReplyAllEmailInput.shape, handle((args) => {
+    server.tool('reply_all_email_as_draft', 'Create a reply-all draft from an existing email in Outlook. Uses the original To/CC recipients so the draft is a true reply-all, and saves it to the Drafts folder without sending. The reply body is prepended to the quoted original message. HTML bodies are converted to plain text. Returns the draft message_id.', ReplyAllEmailInput.shape, handle((args) => {
         if (mailSender == null)
             return errorResult('Email sending is not available');
         const params = ReplyAllEmailInput.parse(args);
